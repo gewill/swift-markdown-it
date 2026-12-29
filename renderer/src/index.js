@@ -14,7 +14,7 @@ const { escapeHtml } = md.utils;
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: true });
 md.linkify.add('www.', {
   validate: (text, position, self) => {
-    const match = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#][^\s<，。、；：！？（）《》「」]*)?/i.exec(text.slice(position));
+    const match = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#][^\s<>，。、；：！？（）《》「」]*)?/i.exec(text.slice(position));
     if (!match) return 0;
     const [address] = match;
     // A parenthesis that was opened within the address belongs to it.
@@ -31,7 +31,7 @@ md.linkify.add('www.', {
 
 // The filter behind the parser allows pictures of any kind that come with the text.
 const { validateLink } = md;
-md.validateLink = url => validateLink(url) || /^data:image\/svg\+xml[;,]/i.test(url);
+md.validateLink = url => validateLink(url) || /^data:image\/[\w.+-]+[;,]/i.test(url);
 
 md.use(footnote);
 md.disable('footnote_inline');
@@ -196,7 +196,8 @@ for (const name of ['th_open', 'td_open']) {
   };
 }
 const noteName = ({ label }) => escapeHtml(encodeURIComponent(label));
-const nth = subId => subId > 0 ? `-${subId + 1}` : '';
+// No name contains a colon once it is encoded, so [^a-2] keeps its own.
+const nth = subId => subId > 0 ? `:${subId + 1}` : '';
 rules.footnote_ref = (tokens, index, options, env) => {
   const { meta } = tokens[index];
   const name = noteName(meta);
@@ -208,7 +209,7 @@ rules.footnote_open = (tokens, index) => `<li id="user-content-fn-${noteName(tok
 rules.footnote_close = () => '</li>\n';
 rules.footnote_anchor = (tokens, index) => {
   const { meta } = tokens[index];
-  return ` <a href="#user-content-fnref-${noteName(meta)}${nth(meta.subId)}" data-footnote-backref="" aria-label="Back to reference ${meta.id + 1}${nth(meta.subId)}" class="data-footnote-backref">↩${meta.subId > 0 ? `<sup>${meta.subId + 1}</sup>` : ''}</a>`;
+  return ` <a href="#user-content-fnref-${noteName(meta)}${nth(meta.subId)}" data-footnote-backref="" aria-label="Back to reference ${meta.id + 1}${meta.subId > 0 ? `-${meta.subId + 1}` : ''}" class="data-footnote-backref">↩${meta.subId > 0 ? `<sup>${meta.subId + 1}</sup>` : ''}</a>`;
 };
 const image = rules.image;
 rules.image = (tokens, index, options, env, self) => image(tokens, index, options, env, self).replace('<img', `<img${lines(tokens[index], env)}`);

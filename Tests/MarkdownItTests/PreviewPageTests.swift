@@ -1484,8 +1484,8 @@ final class PreviewPageTests: XCTestCase {
     /// Anyone who writes Chinese names their footnotes in Chinese.
     func testFootnotesLeadBothWays() async throws {
         let view = try await makeVisibleView()
-        view.markdown = "a[^Note] b[^note] c[^注]\n\n" + String(repeating: "text\n\n", count: 100) + "[^NOTE]: one\n[^注]: two"
-        try await wait(view, "root.querySelectorAll('.footnotes li').length === 2")
+        view.markdown = "a[^Note] b[^note] c[^注] d[^note-2]\n\n" + String(repeating: "text\n\n", count: 100) + "[^NOTE]: one\n[^注]: two\n[^note-2]: three"
+        try await wait(view, "root.querySelectorAll('.footnotes li').length === 3")
         let result = try await evaluate(view, #"""
         (() => {
             const jumps = [];

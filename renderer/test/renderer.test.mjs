@@ -71,7 +71,7 @@ test('bare www. addresses end where they should', () => {
   for (const [source, address] of [
     ['www.example.com:8080/guide', 'www.example.com:8080/guide'], ['(www.example.com/a)', 'www.example.com/a'],
     ['www.example.com/wiki/Paris_(Texas)', 'www.example.com/wiki/Paris_(Texas)'], ['(www.example.com/a_(b)).', 'www.example.com/a_(b)'],
-    ['www.example.com: this', 'www.example.com'], ['看 www.example.com/a，好', 'www.example.com/a']
+    ['<www.example.com/a>', 'www.example.com/a'], ['www.example.com: this', 'www.example.com'], ['看 www.example.com/a，好', 'www.example.com/a']
   ]) assert.equal(page(source).querySelector('a')?.getAttribute('href'), `http://${address}`, source);
 });
 
@@ -83,7 +83,7 @@ test('source lines are right behind bare addresses and line breaks', () => {
 });
 
 test('pictures that come with the text are kept, of any kind', () => {
-  for (const type of ['png', 'gif', 'svg+xml']) assert.ok(page(`![a](data:image/${type};base64,AAAA)`).querySelector('img'), type);
+  for (const type of ['png', 'gif', 'bmp', 'avif', 'svg+xml']) assert.ok(page(`![a](data:image/${type};base64,AAAA)`).querySelector('img'), type);
   assert.equal(page('![a](data:text/html,x)').querySelector('img'), null);
 });
 
@@ -100,6 +100,8 @@ test('footnote names ignore case and lead both ways', () => {
   assert.equal(links.length, 6);
   for (const link of links) assert.ok(root.ownerDocument.getElementById(link.getAttribute('href').slice(1)), link.outerHTML);
   assert.equal(root.querySelectorAll('.footnotes li').length, 2);
+  const ids = Array.from(page('a[^n] b[^n] c[^n-2]\n\n[^n]: one\n[^n-2]: two').querySelectorAll('[id]'), element => element.id);
+  assert.equal(new Set(ids).size, ids.length, ids.join());
   assert.ok(root.textContent.includes('d[^none] e[^constructor]'));
 });
 
