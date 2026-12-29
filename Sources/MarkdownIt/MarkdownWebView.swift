@@ -43,7 +43,7 @@ public class MarkdownWebView: MarkdownPlatformView, WKNavigationDelegate {
     /// Padding, typography and bundled fonts. Changing it updates the preview in
     /// place.
     public var style = MarkdownStyle() {
-        didSet { applyAppearance() }
+        didSet { if style != oldValue { applyAppearance() } }
     }
 
     /// Whether images from the web are loaded. Off by default: loading one tells
@@ -80,7 +80,7 @@ public class MarkdownWebView: MarkdownPlatformView, WKNavigationDelegate {
     }
     /// Set by ``Markdown``. Without it, the view goes by its own traits.
     var environment: Environment? {
-        didSet { applyAppearance() }
+        didSet { if environment != oldValue { applyAppearance() } }
     }
 
     private struct Constants {

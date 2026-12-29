@@ -1478,17 +1478,21 @@ final class PreviewPageTests: XCTestCase {
         XCTAssertEqual(result, "3onetwothreefour")
     }
 
-    func testFootnoteNamesIgnoreCase() async throws {
-        let view = try await makeView()
+    /// Anyone who writes Chinese names their footnotes in Chinese.
+    func testFootnotesLeadBothWays() async throws {
+        let view = try await makeVisibleView()
+        view.markdown = "a[^Note] b[^note] c[^注]\n\n" + String(repeating: "text\n\n", count: 100) + "[^NOTE]: one\n[^注]: two"
+        try await wait(view, "root.querySelectorAll('.footnotes li').length === 2")
         let result = try await evaluate(view, #"""
         (() => {
-            markdownPage.render('a[^Note] b[^note] c[^注]\n\n[^NOTE]: one\n[^注]: two');
-            const goes = link => document.getElementById(link.getAttribute('href').slice(1));
+            const jumps = [];
+            Element.prototype.scrollIntoView = function () { jumps.push(this.id); };
             const links = Array.from(root.querySelectorAll('a'));
-            return [links.length, links.every(goes), root.querySelectorAll('.footnotes li').length].join();
+            links.forEach(link => link.click());
+            return links.length > 3 && jumps.length === links.length && links.every((link, index) => link.getAttribute('href') === '#' + jumps[index]);
         })()
         """#)
-        XCTAssertEqual(result, "6,true,2")
+        XCTAssertEqual(result, "true")
     }
 
     // MARK: - Hosts

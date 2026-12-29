@@ -13,10 +13,11 @@ const resources = new URL('../../Sources/MarkdownIt/Resources/web.bundle/', impo
 const bundle = fileURLToPath(new URL('markdown.min.js', resources));
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
 
-function load(path) {
+function load(path, prepare = '') {
   const dom = new JSDOM('<!doctype html>', {
     runScripts: 'outside-only', url: 'https://preview.invalid/', virtualConsole: new VirtualConsole()
   });
+  new Script(prepare).runInContext(dom.getInternalVMContext());
   new Script(readFileSync(path, 'utf8'), { filename: path }).runInContext(dom.getInternalVMContext());
   test.after(() => dom.window.close());
   return dom.window.markdown.default;
@@ -64,6 +65,33 @@ test('addresses that could run something are not links', () => {
   for (const address of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'vbscript:x', 'data:text/html,x', 'file:///etc/passwd']) {
     assert.equal(page(`[go](${address})`).querySelector('a'), null, address);
   }
+});
+
+test('bare www. addresses end where they should', () => {
+  for (const [source, address] of [
+    ['www.example.com:8080/guide', 'www.example.com:8080/guide'], ['(www.example.com/a)', 'www.example.com/a'],
+    ['www.example.com/wiki/Paris_(Texas)', 'www.example.com/wiki/Paris_(Texas)'], ['(www.example.com/a_(b)).', 'www.example.com/a_(b)'],
+    ['www.example.com: this', 'www.example.com'], ['看 www.example.com/a，好', 'www.example.com/a']
+  ]) assert.equal(page(source).querySelector('a')?.getAttribute('href'), `http://${address}`, source);
+});
+
+test('source lines are right behind bare addresses and line breaks', () => {
+  const linesOf = source => Array.from(page(source, { attribute: 'line' }).querySelectorAll('wbr'), mark => [mark.getAttribute('line'), mark.nextSibling.textContent.trim()]);
+  assert.deepEqual(linesOf('x\nwww.example.com\na@b.co y\nz').filter(([, text]) => text), [['0', 'x'], ['1', 'www.example.com'], ['2', 'a@b.co'], ['2', 'y\nz']]);
+  assert.ok(linesOf('x  \nwww.example.com\ny').some(([line, text]) => line === '1' && text === 'www.example.com'));
+  assert.equal(page('a\n\n```math\nx\n```', { attribute: 'line' }).querySelector('div').getAttribute('line'), '2,5,-1');
+});
+
+test('pictures that come with the text are kept, of any kind', () => {
+  for (const type of ['png', 'gif', 'svg+xml']) assert.ok(page(`![a](data:image/${type};base64,AAAA)`).querySelector('img'), type);
+  assert.equal(page('![a](data:text/html,x)').querySelector('img'), null);
+});
+
+test('the bundle starts and renders without what old systems lack', () => {
+  const old = load(bundle, 'delete Object.hasOwn; delete Array.prototype.at; delete String.prototype.at; delete Array.prototype.findLast; delete globalThis.structuredClone;');
+  for (const source of ['# Hello', '```js\nconst n = 1;\n```', 'a $$x_1$$ b[^1]\n\n[^1]: c', '| a |\n|---|\n| b |']) assert.equal(old(source), candidate(source));
+  // WebKit before iOS 16.4 cannot even read a script with a lookbehind.
+  assert.doesNotMatch(readFileSync(bundle, 'utf8'), /\(\?<[=!]/);
 });
 
 test('footnote names ignore case and lead both ways', () => {

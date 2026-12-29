@@ -1,5 +1,6 @@
 // Turns Markdown into the HTML the preview page expects. Raw HTML is text, apart
 // from <br>. main.js still sanitizes the result before it reaches the page.
+import './compat.js';
 import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
 import katex from 'katex';
@@ -13,11 +14,24 @@ const { escapeHtml } = md.utils;
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: true });
 md.linkify.add('www.', {
   validate: (text, position, self) => {
-    const match = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[/?#][^\s<，。、；：！？（）《》「」]*)?/i.exec(text.slice(position));
-    return match ? match[0].replace(/[?!.,:*_~'")]+$/, '').length : 0;
+    const match = /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::\d+)?(?:[/?#][^\s<，。、；：！？（）《》「」]*)?/i.exec(text.slice(position));
+    if (!match) return 0;
+    const [address] = match;
+    // A parenthesis that was opened within the address belongs to it.
+    let extra = address.split(')').length - address.split('(').length;
+    let end = address.length;
+    while (/[?!.,:*_~'"]/.test(address[end - 1]) || (address[end - 1] === ')' && extra > 0)) {
+      if (address[end - 1] === ')') extra -= 1;
+      end -= 1;
+    }
+    return end;
   },
   normalize: match => { match.url = `http://${match.url}`; }
 });
+
+// The filter behind the parser allows pictures of any kind that come with the text.
+const { validateLink } = md;
+md.validateLink = url => validateLink(url) || /^data:image\/svg\+xml[;,]/i.test(url);
 
 md.use(footnote);
 md.disable('footnote_inline');
@@ -76,11 +90,12 @@ md.inline.ruler.before('autolink', 'line_break', (state, silent) => {
 });
 
 md.block.ruler.before('fence', 'dollar_block', (state, startLine, endLine, silent) => {
-  const line = index => state.src.slice(state.bMarks[index] + state.tShift[index], state.eMarks[index]);
-  if (state.sCount[startLine] - state.blkIndent >= 4 || line(startLine).trimEnd() !== '$$') return false;
+  // The same spaces as in blocks.js, which must not cut a formula in two.
+  const isDelimiter = index => /^\$\$[ \t]*$/.test(state.src.slice(state.bMarks[index] + state.tShift[index], state.eMarks[index]));
+  if (state.sCount[startLine] - state.blkIndent >= 4 || !isDelimiter(startLine)) return false;
   let next = startLine + 1;
-  while (next < endLine && state.sCount[next] >= state.blkIndent && line(next).trimEnd() !== '$$') next += 1;
-  if (next >= endLine || line(next).trimEnd() !== '$$') return false;
+  while (next < endLine && state.sCount[next] >= state.blkIndent && !isDelimiter(next)) next += 1;
+  if (next >= endLine || !isDelimiter(next)) return false;
   const value = state.getLines(startLine + 1, next, state.blkIndent, false);
   if (value.trim() && !looksLikeMath(value, false)) return false;
   if (silent) return true;
@@ -227,11 +242,14 @@ function renderInline(token, startLine, isLoose, options, env) {
       if (!isText) html += mark();
       isText = true;
       html += escapeHtml(text);
+      // A link made from a bare address does not know where it starts.
+      if (child.type === 'softbreak') passed += 1;
       continue;
     }
     isText = child.type === 'hardbreak';
     if (child.type === 'hardbreak') {
       html += `<br>${mark()}\n`;
+      passed += 1;
     } else if (child.type === 'math_inline' || (child.type === 'code_inline' && /^katex:/i.test(child.content))) {
       const value = child.type === 'math_inline' ? child.content : child.content.replace(/^katex: ?/i, '');
       if (value.length > settings.maxFormula) html += `<code>${mark()}${escapeHtml(child.content)}</code>`;
@@ -284,7 +302,7 @@ export default function render(source = '', settings = {}) {
       const isFormula = /^(?:katex|math$)/i.test(name) && token.content.length <= maxFormula;
       if (isFormula) {
         const content = formula(token.content, true, katexOptions);
-        html += language === 'math' ? `${content}\n` : `<pre class="language-katex"${attributes}>${content}${copyButton}</pre>\n`;
+        html += language === 'math' ? `<div${own && ` ${attribute}="${linesOf(token)}"`}>${content}</div>\n` : `<pre class="language-katex"${attributes}>${content}${copyButton}</pre>\n`;
       } else {
         html += `<pre${language && ` class="language-${language}"`}${attributes}>${codeLines(token.content, language, meta, maxCodeLines)}${copyButton}</pre>\n`;
       }
