@@ -1249,10 +1249,12 @@ final class PreviewPageTests: XCTestCase {
         view.markdown = "a *trap*"
         for _ in 0..<2 {
             // The page is up and at it.
-            try await Task.sleep(nanoseconds: 1_500_000_000)
+            for _ in 0..<1000 where !view.pageLoaded { try await Task.sleep(nanoseconds: 10_000_000) }
+            try await Task.sleep(nanoseconds: 1_000_000_000)
             let process = try XCTUnwrap(webView.value(forKey: "_webProcessIdentifier") as? Int32)
             XCTAssertGreaterThan(process, 1)
             kill(process, SIGKILL)
+            for _ in 0..<1000 where view.pageLoaded { try await Task.sleep(nanoseconds: 10_000_000) }
         }
         try await wait(view, "root.textContent === 'a *trap*'")
         view.markdown = "*fine*"
@@ -1455,7 +1457,8 @@ final class PreviewPageTests: XCTestCase {
         try await Task.sleep(nanoseconds: 500_000_000)
         _ = try await evaluate(view, "(root.querySelectorAll('a')[1].click(), root.querySelector('img').style.height = '900px')")
         try await Task.sleep(nanoseconds: 500_000_000)
-        let place = try await evaluate(view, "Math.abs(document.getElementById('user-content-fnref-top').getBoundingClientRect().top) < 3")
+        // Older systems leave some room above a raised number.
+        let place = try await evaluate(view, "Math.abs(document.getElementById('user-content-fnref-top').getBoundingClientRect().top) < 8")
         XCTAssertEqual(place, "true")
     }
 
