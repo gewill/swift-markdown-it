@@ -1,0 +1,65 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  Renderer:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: renderer
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: renderer/.node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+
+  Test:
+    runs-on: macos-26-intel
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Unit tests
+        run: swift test
+
+      - name: Build macOS example
+        run: |
+          xcodebuild build -quiet \
+            -project Example/Example.xcodeproj \
+            -scheme "Example (macOS)" \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Build iOS example
+        run: |
+          xcodebuild build -quiet \
+            -project Example/Example.xcodeproj \
+            -scheme "Example (iOS)" \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
+
+      # Warnings are errors, so a symbol link that stops resolving fails here
+      # instead of rendering as plain text in the published documentation.
+      - name: Build documentation
+        run: |
+          xcodebuild docbuild -quiet \
+            -scheme swift-markdown-it \
+            -destination 'generic/platform=macOS' \
+            OTHER_DOCC_FLAGS=--warnings-as-errors

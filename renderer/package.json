@@ -1,0 +1,24 @@
+{
+  "name": "swift-markdown-it-renderer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js --check",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "katex": "0.19.4",
+    "markdown-it": "15.2.2",
+    "markdown-it-footnote": "4.2.0",
+    "refractor": "5.0.0"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "29.1.2",
+    "@rollup/plugin-json": "6.2.0",
+    "@rollup/plugin-node-resolve": "16.1.0",
+    "@rollup/plugin-terser": "1.1.0",
+    "jsdom": "31.3.0",
+    "rollup": "5.2.1"
+  }
+}
