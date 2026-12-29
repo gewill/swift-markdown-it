@@ -1,4 +1,5 @@
 import { readFile, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { formulaStylesheet } from './katex-assets.js';
 import { notices } from './notices.js';
@@ -9,9 +10,14 @@ import json from '@rollup/plugin-json';
 import terser from '@rollup/plugin-terser';
 
 const resources = new URL('../Sources/MarkdownIt/Resources/web.bundle/', import.meta.url);
+// The other build of linkify-it has class fields, which Safari 14.0 may not read.
+const linkify = {
+  name: 'linkify',
+  resolveId: id => id === 'linkify-it' ? createRequire(import.meta.url).resolve(id) : null
+};
 const bundle = await rollup({
   input: fileURLToPath(new URL('./src/index.js', import.meta.url)),
-  plugins: [json(), nodeResolve({ browser: true }), commonjs({ transformMixedEsModules: true })],
+  plugins: [json(), linkify, nodeResolve({ browser: true }), commonjs({ transformMixedEsModules: true })],
   onwarn(warning, warn) {
     if (warning.code === 'UNRESOLVED_IMPORT') throw new Error(warning.message);
     warn(warning);

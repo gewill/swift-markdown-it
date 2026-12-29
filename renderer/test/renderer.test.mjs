@@ -3,6 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Script } from 'node:vm';
+import { parse } from 'acorn';
 import test from 'node:test';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { katexDist } from '../katex-assets.js';
@@ -90,6 +91,10 @@ test('pictures that come with the text are kept, of any kind', () => {
 test('the bundle starts and renders without what old systems lack', () => {
   const old = load(bundle, 'delete Object.hasOwn; delete Array.prototype.at; delete String.prototype.at; delete Array.prototype.findLast; delete globalThis.structuredClone;');
   for (const source of ['# Hello', '```js\nconst n = 1;\n```', 'a $$x_1$$ b[^1]\n\n[^1]: c', '| a |\n|---|\n| b |']) assert.equal(old(source), candidate(source));
+  // Nothing here lowers the syntax, so what a dependency brings has to be old enough.
+  for (const name of readdirSync(resources).filter(name => name.endsWith('.js'))) {
+    assert.doesNotThrow(() => parse(readFileSync(new URL(name, resources), 'utf8'), { ecmaVersion: 2021 }), name);
+  }
   // WebKit before iOS 16.4 cannot even read a script with a lookbehind.
   assert.doesNotMatch(readFileSync(bundle, 'utf8'), /\(\?<[=!]/);
 });
