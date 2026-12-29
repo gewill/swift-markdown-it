@@ -1,5 +1,5 @@
 // Turns Markdown into the HTML the preview page expects. Raw HTML is text, apart
-// from <br>. main.js still sanitizes the result before it reaches the page.
+// from <br> and pairs of a few simple tags. main.js still sanitizes the result before it reaches the page.
 import './compat.js';
 import MarkdownIt from 'markdown-it';
 import footnote from 'markdown-it-footnote';
@@ -87,6 +87,43 @@ md.inline.ruler.before('autolink', 'line_break', (state, silent) => {
   if (!silent) inlineToken(state, 'html_break', '');
   state.pos += tag[0].length;
   return true;
+});
+
+// What Markdown has no syntax for. Only without attributes, and only in pairs.
+md.inline.ruler.before('autolink', 'simple_tag', (state, silent) => {
+  const tag = state.src[state.pos] === '<' && /^<(\/?)(u|ins|mark|sub|sup|kbd)>/i.exec(state.src.slice(state.pos, state.pos + 8));
+  if (!tag) return false;
+  if (!silent) Object.assign(inlineToken(state, 'simple_tag', tag[0]), { tag: tag[2].toLowerCase(), isClosing: tag[1] !== '' });
+  state.pos += tag[0].length;
+  return true;
+});
+
+// A tag without its other half, or one that crosses bold text or a link, is text.
+// So is one within itself, which keeps the page from nesting without end.
+md.core.ruler.after('inline', 'simple_tag_pairs', ({ tokens }) => {
+  const pair = (children, isAlt) => {
+    const open = [];
+    for (const token of children) {
+      if (token.type === 'image') pair(token.children || [], true);
+      if (token.type === 'simple_tag') {
+        const { tag, isClosing } = token;
+        token.type = 'text';
+        if (isAlt) continue;
+        const last = open[open.length - 1];
+        if (!isClosing && !open.some(other => other.tag === tag && other.type === 'text')) open.push(token);
+        else if (isClosing && last?.tag === tag && last.type === 'text') {
+          open.pop();
+          last.type = 'simple_open';
+          token.type = 'simple_close';
+        }
+      } else if (token.nesting > 0) {
+        open.push(token);
+      } else if (token.nesting < 0) {
+        while (open.length > 0 && open.pop().type === 'text');
+      }
+    }
+  };
+  for (const { children } of tokens) if (children) pair(children, false);
 });
 
 md.block.ruler.before('fence', 'dollar_block', (state, startLine, endLine, silent) => {
@@ -186,6 +223,8 @@ const renderToken = md.renderer.renderToken.bind(md.renderer);
 rules.s_open = () => '<del>';
 rules.s_close = () => '</del>';
 rules.html_break = () => '<br>';
+rules.simple_open = (tokens, index) => `<${tokens[index].tag}>`;
+rules.simple_close = (tokens, index) => `</${tokens[index].tag}>`;
 rules.task = (tokens, index) => `<input type="checkbox"${tokens[index].content === ' ' ? '' : ' checked'} disabled>`;
 for (const name of ['th_open', 'td_open']) {
   rules[name] = (tokens, index, options) => {

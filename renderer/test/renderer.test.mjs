@@ -53,7 +53,23 @@ test('tables, task lists and bare links work', () => {
   assert.equal(root.querySelector('a').getAttribute('href'), 'https://example.com');
 });
 
-test('raw HTML is text, apart from line breaks', () => {
+test('pairs of simple tags work, and anything else about them is text', () => {
+  const html = source => page(source).querySelector('p').innerHTML;
+  assert.equal(html('<u>one **two**</u> H<sub>2</sub>O <MARK>x</MARK> <kbd>a</kbd>'),
+    '<u>one <strong>two</strong></u> H<sub>2</sub>O <mark>x</mark> <kbd>a</kbd>');
+  assert.equal(html('**<u>a</u>** [<ins>b</ins>](https://a.com)'), '<strong><u>a</u></strong> <a href="https://a.com"><ins>b</ins></a>');
+  for (const source of ['<u>open', 'close</u>', '</u>both<u>', '<u onclick="x">a', '`<u>a</u>`', '\\<u>a']) {
+    assert.equal(page(source).querySelector('u'), null, source);
+    assert.equal(page(source).textContent.trim(), source.replace(/[`\\]/g, ''), source);
+  }
+  assert.equal(html('**a<u>b**c</u>'), '<strong>a&lt;u&gt;b</strong>c&lt;/u&gt;');
+  assert.equal(html('<u>a<sub>b</u>c</sub>'), '&lt;u&gt;a<sub>b&lt;/u&gt;c</sub>');
+  assert.equal(page('![<u>a</u>](x.png)').querySelector('img').alt, '<u>a</u>');
+  assert.equal(page('<u>'.repeat(5000) + 'a' + '</u>'.repeat(5000)).querySelectorAll('u').length, 1);
+  assert.equal(page('<u>one\n\ntwo</u>').querySelector('u'), null);
+});
+
+test('raw HTML is text, apart from line breaks and simple tags', () => {
   const root = page('one<br>two <b>three</b>\n\n<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>');
   assert.equal(root.querySelectorAll('br').length, 1);
   assert.equal(root.querySelector('b,script,img'), null);
