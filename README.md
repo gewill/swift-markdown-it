@@ -15,7 +15,7 @@ Add the package in Xcode under File → Add Package Dependencies, and link
 `MarkdownIt` to your target. Or add it to `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/gewill/swift-markdown-it", branch: "main")
+.package(url: "https://github.com/gewill/swift-markdown-it", from: "0.1.0")
 ```
 
 ## Usage
@@ -69,13 +69,13 @@ iOS the text size, follow the view's own traits. To pin light or dark, set
 ## swift-markdown-it or swiftui-markdown?
 
 Both show the same preview. [swiftui-markdown](https://github.com/gewill/swiftui-markdown)
-stays close to the project it was forked from and renders with unified, remark
-and rehype. This package renders with markdown-it. Changing from one to the
-other means changing the package and `import Markdown` to `import MarkdownIt`.
+renders with unified, remark and rehype, and this package with markdown-it.
+Changing from one to the other means changing the package and `import Markdown`
+to `import MarkdownIt`.
 
 | | swift-markdown-it | swiftui-markdown 3 |
 | --- | --- | --- |
-| Raw HTML | Shown as text, apart from `<br>` | Rendered, after filtering |
+| Raw HTML | Shown as text, apart from [a few tags](#raw-html-and-links) | Rendered, after filtering |
 | Interface | SwiftUI, UIKit, AppKit | SwiftUI |
 | Strikethrough | `~~text~~` | `~text~` as well |
 | Script size | 1.0 MB | 1.3 MB |
@@ -94,8 +94,12 @@ Otherwise this one is faster. Milliseconds from text to HTML in the page:
 
 Measured in December 2026 with a prototype of this package and swiftui-markdown
 3.0.1, on iOS 27.3.1 and macOS 27. An edit of a document without footnotes takes
-a few milliseconds in both, and so opening a preview, about 0.14 s, takes the
-same time.
+a few milliseconds in both.
+
+In an app on the same iPhone, with swiftui-markdown 3.0.2, a preview of 116,000
+characters opens in 0.18 s instead of 0.41 s, and one of 11,000 in 0.10 s instead
+of 0.13 s. For a page of text or the first preview after launch, there is no
+difference.
 
 ## Documents
 
@@ -118,8 +122,10 @@ are formulas too.
 
 ### Raw HTML and links
 
-Raw HTML is shown as the text it is, except `<br>`. What the parser returns is
-filtered once more before it reaches the page, and no script in a document runs.
+Raw HTML is shown as the text it is, except `<br>` and what Markdown has no
+syntax for: `<u>`, `<ins>`, `<mark>`, `<sub>`, `<sup>` and `<kbd>`, in pairs
+within a paragraph and without attributes. What the parser returns is filtered
+once more before it reaches the page, and no script in a document runs.
 A link opens only when someone follows it, and outside the preview.
 
 ### Remote images
@@ -345,7 +351,7 @@ To update one, see the [maintainer guide](renderer/README.md).
 ## Credits
 
 The view, its styles and its page scripts come from
-[gewill/swiftui-markdown](https://github.com/gewill/swiftui-markdown), a fork of
+[gewill/swiftui-markdown](https://github.com/gewill/swiftui-markdown), which began as a fork of
 [jaywcjlove/swiftui-markdown](https://github.com/jaywcjlove/swiftui-markdown).
 
 ## License
