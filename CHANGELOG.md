@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Arabic, Hebrew and other text that runs from right to left is laid out that
+  way, block by block. Code and formulas still run from left to right.
+
 ## [0.1.0] - 2026-12-30
 
 The first version. Until 1.0, a minor version may change the interface. It

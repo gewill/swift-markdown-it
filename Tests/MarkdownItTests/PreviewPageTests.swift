@@ -97,6 +97,42 @@ final class PreviewPageTests: XCTestCase {
 
     // MARK: - Content arrives intact
 
+    func testBlocksFollowTheDirectionOfTheirText() async throws {
+        let view = try await makeVisibleView()
+        let result = try await evaluate(view, #"""
+        (() => {
+            const arabic = '# عطلة على البحر\n\nهذه المرة سأذهب `f(x)` فعلًا.\n\n- [x] منشفة\n- [ ] ترمس\n\n' +
+                '1. أول\n\n   فقرة\n\n> الخطة قابلة للتغيير.\n\n| الوقت | ماذا |\n| --- | --- |\n| الصباح | مشي |\n\n' +
+                '```\nlet a = 1 // تعليق\n```\n\nنص[^1]\n\n[^1]: حاشية\n';
+            const english = '# Sea\n\nThis time `f(x)`.\n\n- [x] Towel\n\n> Plan.\n\n| When | What |\n| --- | --- |\n| Noon | Walk |';
+            const box = element => element.getBoundingClientRect();
+            const check = (text, side, other) => {
+                markdownPage.render(text);
+                const page = box(root.querySelector('h1')), failed = [];
+                const expect = (name, isTrue) => { if (!isTrue) failed.push(name); };
+                const gap = (element, side) => Math.abs(box(element)[side] - page[side]);
+                for (const block of root.querySelectorAll('h1, p, ul, ol, li, blockquote, table')) {
+                    expect(block.localName, getComputedStyle(block).direction === (side === 'right' ? 'rtl' : 'ltr'));
+                }
+                const [box1, table, cell] = ['input', 'table', 'th'].map(name => root.querySelector(name));
+                expect('checkbox', gap(box1, side) < 40);
+                expect('table', gap(table, side) < 1 && gap(table, other) > 40);
+                expect('first column', gap(cell, side) < 3);
+                const quote = getComputedStyle(root.querySelector('blockquote'));
+                expect('quote', parseFloat(quote[`border-${side}-width`]) > 0 && parseFloat(quote[`border-${other}-width`]) === 0);
+                for (const code of root.querySelectorAll('pre, code')) expect('code', getComputedStyle(code).direction === 'ltr');
+                return failed;
+            };
+            const failed = [...check(arabic, 'right', 'left'), '/', ...check(english, 'left', 'right')];
+            // One diary, two languages.
+            markdownPage.render('English first\n\nثم العربية\n\n$$x$$');
+            const [first, second] = Array.from(root.children, block => getComputedStyle(block).direction);
+            return [...failed, first, second, getComputedStyle(root.querySelector('.katex')).direction].join(' ');
+        })()
+        """#)
+        XCTAssertEqual(result, "/ ltr rtl ltr")
+    }
+
     func testAnyTextReachesThePage() async throws {
         let view = try await makeView()
         let documents = [
@@ -1020,7 +1056,7 @@ final class PreviewPageTests: XCTestCase {
         let view = try await makeView()
         let result = try await evaluate(view, #"""
         (() => {
-            const cases = [['`katex.min.css`', '<p><code>katex.min.css</code></p>'], ['[policy](https://www.movember.com/a)', '<p><a href="https://www.movember.com/a">policy</a></p>']];
+            const cases = [['`katex.min.css`', '<p dir="auto"><code>katex.min.css</code></p>'], ['[policy](https://www.movember.com/a)', '<p dir="auto"><a href="https://www.movember.com/a">policy</a></p>']];
             for (const [text, wanted] of cases) {
                 markdownPage.render(text);
                 if (!root.innerHTML.includes(wanted)) return JSON.stringify([text, root.innerHTML]);
@@ -1232,7 +1268,7 @@ final class PreviewPageTests: XCTestCase {
         try await wait(view, "root.textContent === 'a < *b*'")
         _ = try await evaluate(view, "(markdown.default = window.original)")
         view.markdown = "*c*"
-        try await wait(view, "root.innerHTML.trim() === '<p><em>c</em></p>'")
+        try await wait(view, "root.innerHTML.trim() === '<p dir=\"auto\"><em>c</em></p>'")
     }
 
     /// Otherwise the preview would load and crash for as long as it is shown.
@@ -1246,7 +1282,7 @@ final class PreviewPageTests: XCTestCase {
         """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         view.webViewWebContentProcessDidTerminate(webView)
         view.markdown = "fine"
-        try await wait(view, "root.innerHTML.includes('<p>fine</p>')")
+        try await wait(view, "root.innerHTML.includes('<p dir=\"auto\">fine</p>')")
         view.markdown = "a *trap*"
         for _ in 0..<2 {
             // The page is up and at it.
@@ -1259,7 +1295,7 @@ final class PreviewPageTests: XCTestCase {
         }
         try await wait(view, "root.textContent === 'a *trap*'")
         view.markdown = "*fine*"
-        try await wait(view, "root.innerHTML.trim() === '<p><em>fine</em></p>'")
+        try await wait(view, "root.innerHTML.trim() === '<p dir=\"auto\"><em>fine</em></p>'")
     }
 
     /// As a navigation, a jump would leave part of the document in the address.

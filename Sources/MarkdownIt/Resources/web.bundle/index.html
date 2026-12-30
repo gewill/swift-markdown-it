@@ -47,6 +47,30 @@
   overflow: hidden !important;
 }
 
+/* Code and formulas run left to right, whatever the text around them does. */
+.markdown-body pre, .markdown-body code, .markdown-body .katex {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Lists and quotes are indented from the side where their text begins. */
+.markdown-body ul, .markdown-body ol {
+  padding-left: 0;
+  padding-inline-start: 2em;
+}
+.markdown-body .footnotes ol {
+  padding-inline-start: 16px;
+}
+.markdown-body blockquote {
+  border-left: 0;
+  border-inline-start: .25em solid var(--color-border-default);
+}
+/* A table is as wide as its content, and would stay at the left. Systems
+   without :dir() leave it there. */
+.markdown-body > table:dir(rtl) {
+  margin-left: auto;
+}
+
 /* The web view is transparent so the host app's background shows through.
    marked.css 3.x paints its own canvas colour on .markdown-body, which draws
    a box that stops where the content ends. */
