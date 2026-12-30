@@ -69,9 +69,18 @@ const markdownPage = (() => {
         const html = markdown.default(source.replace(/^\uFEFF/, ''), {
             attribute: markdownScrollSync.attribute, copyButton, katexOptions, maxFormula, maxCodeLines: 1000
         });
-        return sanitizeMarkdown(html, {
+        const content = sanitizeMarkdown(html, {
             allowsRemoteImages, inspect: markdownScrollSync.collect, didReplace: markdownScrollSync.inherit
         });
+        // Each block follows its own text, so Arabic and English can share a
+        // page. What is inside a block follows the block. On a <pre>, `auto`
+        // would choose anew for every line; the style sheet settles that one.
+        // The notes go by their list: the heading before it is always English.
+        for (const block of content.children) {
+            if (block.matches('section.footnotes')) block.querySelector('ol').dir = 'auto';
+            else if (block.localName !== 'pre') block.dir = 'auto';
+        }
+        return content;
     }
 
     /// Shows the document as plain text if it cannot be rendered. Leaving the
@@ -89,6 +98,7 @@ const markdownPage = (() => {
         clearContent();
         const plain = document.createElement('div');
         plain.style.whiteSpace = 'pre-wrap';
+        plain.dir = 'auto';
         plain.textContent = source;
         root.append(plain);
         isPlain = true;

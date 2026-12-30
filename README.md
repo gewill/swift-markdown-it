@@ -7,6 +7,7 @@ for SwiftUI, UIKit and AppKit.
 - Runs offline, and treats every document as untrusted
 - Updates as you type: only what has changed is rendered again
 - Scrolls along with an editor, in both directions
+- Lays out right-to-left text, block by block
 - iOS 14, macOS 11, visionOS 1
 
 ## Installation
